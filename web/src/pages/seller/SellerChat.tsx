@@ -5,6 +5,7 @@ import { useChatHistory, useSendChat, type ChatReply, type ChatTurnMessage } fro
 import { Drawer } from "../../components/drawer";
 import { useToast } from "../../components/toast";
 import { useChatThread } from "../../lib/chat-thread";
+import { Markdown } from "../../lib/markdown";
 import { Spinner } from "./parts";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -142,11 +143,11 @@ function Bubble({ message, children }: { message: ChatTurnMessage; children?: Re
   return (
     <div className={`flex max-w-[88%] flex-col gap-2 ${mine ? "self-end items-end" : "self-start items-start"}`}>
       <div
-        className={`rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap ${
-          mine ? "rounded-br-md bg-ink text-paper" : "rounded-bl-md bg-sand text-ink"
+        className={`rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed break-words ${
+          mine ? "rounded-br-md bg-ink text-paper whitespace-pre-wrap" : "rounded-bl-md bg-sand text-ink"
         }`}
       >
-        {message.text}
+        {mine ? message.text : <Markdown text={message.text} />}
       </div>
       {children}
     </div>
