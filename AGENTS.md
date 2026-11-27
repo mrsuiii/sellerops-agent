@@ -5,10 +5,10 @@ Bahasa kerja: Bahasa Indonesia.
 
 Sebelum mengubah kode, baca berurutan:
 
-1. `HANDOFF.md` — status terakhir, pekerjaan yang belum selesai, langkah berikutnya.
+1. `notes/HANDOFF.md` — status terakhir, pekerjaan yang belum selesai, langkah berikutnya.
 2. `CLAUDE.md` — konteks proyek, keputusan stack, **kontrak belajar** (bagian
    agentic ditulis user sendiri; assistant menjelaskan, mereview, memberi hint).
-3. `PLAN.md` — rencana per session dan definition of done.
+3. `notes/PLAN.md` — rencana per session dan definition of done.
 4. `../../AGENTS.md` — aturan environment lab (conda `llm-post-training`,
    jelaskan sebelum install dependency, catat di `../../LEARNING_LOG.md`).
 

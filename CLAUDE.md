@@ -4,9 +4,9 @@ Konteks untuk sesi Claude Code (termasuk lewat T3 Code). Ringkasan ini disusun
 dari riwayat diskusi project di aplikasi Claude (6–17 November 2026). Bahasa
 kerja: **Bahasa Indonesia**.
 
-Baca dulu **`HANDOFF.md`** (status terakhir + langkah berikutnya), lalu
+Baca dulu **`notes/HANDOFF.md`** (status terakhir + langkah berikutnya), lalu
 `../../TARGET.md` (sasaran, diperbarui
-16 Nov 2026), `PLAN.md` (session berikutnya: **A1 — chat model, tool, dan
+16 Nov 2026), `notes/PLAN.md` (session berikutnya: **A1 — chat model, tool, dan
 agent graph minimal**), `../../AGENTS.md`, bagian terbaru `../../LEARNING_LOG.md`,
 dan `README.md`. Versi lama TARGET/PLAN ada di `../../archive/`.
 
@@ -70,7 +70,7 @@ dan `README.md`. Versi lama TARGET/PLAN ada di `../../archive/`.
   dengan primitif LangGraph** (`StateGraph`, node, edge), bukan
   `create_agent`. Jangan menulis
   implementasinya kecuali diminta eksplisit. Jelaskan konsep, review, dan beri
-  hint bertahap (lihat `PLAN.md`).
+  hint bertahap (lihat `notes/PLAN.md`).
 - Saat memakai fitur framework, jelaskan juga apa yang dikerjakannya di balik
   layar (mis. reducer `add_messages`, `recursion_limit`, `RetryPolicy`), karena ini bahan
   belajar.
@@ -103,7 +103,7 @@ Dokumen terkait (artifact di aplikasi Claude):
 
 ## Status saat ini (17 Nov 2026)
 
-Detail lengkap dan langkah berikutnya: **`HANDOFF.md`**.
+Detail lengkap dan langkah berikutnya: **`notes/HANDOFF.md`**.
 
 - Pipeline lama Qwen 0.5B (router → SFT, e2e dev 0/30) dan simulator
   offer/diskon lama **sudah dihapus** dari repo (17 Nov); artefak di

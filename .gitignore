@@ -48,3 +48,7 @@ results/**/threads.sqlite
 var/
 # LangGraph Studio dev server state
 .langgraph_api/
+
+# Personal learning notes (session plan, handoff, study logs): kept on disk, not in git
+notes/
+*.study.md

@@ -13,6 +13,31 @@ Direction: a **seller agent** (sales analysis, restock, review insight, caption
 fixes with human approval) first, then a **buyer agent** (search, recommend,
 product detail, cart). The earlier Qwen 0.5B fine-tuning track is archived.
 
+## Features
+
+**Kala Studio (store)**
+- Fashion catalog in IDR, storefront and product pages (React, TypeScript, Vite, Tailwind).
+- Product recommender (BM25) at `POST /api/recommend`.
+- Cart in the browser (`localStorage`); no checkout yet.
+
+**Seller page (`/seller`)**
+- Sales summary, product performance (top and slow sellers), stock, review insight.
+- Caption approval: the agent proposes a caption, the seller approves, rejects with
+  feedback, or cancels. Approval applies atomically, detects stale proposals, keeps
+  versions, and every step is in an append-only audit log. Any applied caption can be reverted.
+- Seller chat: ask the agent questions about the store; it reads the data through tools
+  and can propose caption changes, but cannot approve them.
+
+**Agent runtime (LangGraph, Claude API)**
+- Own `StateGraph` (model ⇄ tools), retry, fallback models, turn budget, context summary.
+- Human-in-the-loop with `interrupt()`; SQLite checkpoints survive restarts.
+- Provider switch: Claude (default) or any OpenAI-compatible endpoint.
+
+**Evaluation**
+- Synthetic 90-day seller data with planted scenarios; 19 multi-turn tasks.
+- Caption workflow eval with code checks and an LLM judge (see below).
+- Trajectory export and replay from SQLite.
+
 ## Live demo
 
 **Demo:** `https://<your-app-name>.fly.dev/seller` (deploy: [docs/deploy.md](docs/deploy.md)).
@@ -52,16 +77,24 @@ Claude Haiku runs behind a per-visitor budget.
 
 ```text
 src/sellerops/
-├── seller/           # seller backend: shared analytics, SQLite, caption approval service + audit log, /api/seller
-├── simulator/        # seller simulator: synthetic 90-day orders, stock, reviews; episodes (eval only)
-├── harness/          # LangGraph agent graph (model ⇄ tools, Claude API); never imports evaluation/simulator
-├── evaluation/       # seller tools, terminal tools, tasks, user simulators, turn loop, verifier, metrics
-└── store/            # Kala Studio FastAPI backend + BM25 recommender
-web/          # Kala Studio React app (Vite, TypeScript, Tailwind): storefront + seller page, built to web/dist and served by the store API
-data/         # store catalog snapshot, seller_sim/ (dataset + eval tasks + manifests)
-scripts/      # seller simulator generation, catalog import
-tests/
+├── store/            # Kala Studio FastAPI app: catalog, recommender, serves web/dist
+├── seller/           # seller backend: analytics, SQLite, caption service + audit log, /api/seller
+├── workflows/        # predefined workflows with human approval: caption approval (C3), seller chat
+├── harness/          # agent graph (model ⇄ tools), tools, trajectory store; never imports evaluation/simulator
+├── evaluation/       # eval tasks, user simulators, turn loop, verifier, judge, metrics (eval only)
+├── simulator/        # synthetic seller data generator and episodes (eval only)
+├── settings.py       # all SELLEROPS_* settings (get_settings())
+└── logging_config.py # text or JSON logs
+web/              # Kala Studio React app (Vite + TypeScript); unit tests (vitest) and e2e (Playwright)
+data/             # store catalog, seller_sim/ (dataset, eval tasks, manifests)
+docs/             # design notes, deploy guide, eval reports, tutorial
+scripts/          # simulator generation, eval CLIs, catalog import
+tests/            # pytest: store, seller, workflows, harness, evaluation, simulator
+notes/            # personal learning notes (plan, handoff): git-ignored, not in the repo
 ```
+
+Import rules: `harness/` never imports `evaluation/` or `simulator/`; `seller/` imports
+neither `harness/` nor `evaluation/`.
 
 ## Quickstart
 
@@ -107,7 +140,11 @@ Other entry points:
 make sim      # python scripts/generate_seller_sim.py: regenerate data/seller_sim/ (deterministic)
 ```
 
-An eval CLI for the seller agent comes with Session A3 (after the A1 graph).
+Evaluation CLIs: `python scripts/evaluate_seller.py --help` (seller agent, multi-turn) and
+`python scripts/evaluate_caption.py --help` (caption workflow).
+
+Tests run offline by default. Tracing is off in tests so they do not spend the
+LangSmith trace quota; opt in with `SELLEROPS_TEST_TRACING=1 pytest`.
 
 ## Configuration
 
@@ -116,7 +153,7 @@ Secrets and settings come from environment variables; see
 
 | Variable | Used by |
 | --- | --- |
-| `LANGSMITH_API_KEY` | optional LangSmith tracing |
+| `LANGSMITH_API_KEY`, `LANGSMITH_TRACING`, `LANGSMITH_PROJECT` | optional LangSmith tracing, read by LangChain's client. Tests force tracing off unless `SELLEROPS_TEST_TRACING=1` |
 | `SELLEROPS_JUDGE_MODEL` | optional LLM judge for final messages: model id on the NVIDIA endpoint (uses `LLM_API_KEY`, `LLM_BASE_URL`) |
 | `SELLEROPS_LLM_PROVIDER` | hosted model provider: `anthropic` (default) or `openai_compatible` (NVIDIA by default) |
 | `ANTHROPIC_API_KEY` | Claude API key, read by the `anthropic` SDK |
@@ -212,14 +249,12 @@ Both images run as a non-root user; the store exposes a health check at `/api/he
 - [web/README.md](web/README.md): Kala Studio store and API
 - [docs/deploy.md](docs/deploy.md): public demo on Fly.io (budget, reset, secrets)
 - [docs/eval-caption-2026-11-27.md](docs/eval-caption-2026-11-27.md): caption workflow eval (`scripts/evaluate_caption.py`)
-- [PLAN.md](PLAN.md): learning plan and milestones
 - The Qwen 0.5B track (code, weights, notebooks, results, old simulator) was removed on 17 Nov 2026;
   artifacts live in `../../archive/sellerops-sft-0.5b/` and the code in git history.
 
-## Current status
+## Status
 
-- Seller simulator (C1) and multi-turn eval scaffolding are in place; 19 tasks (10 dev, 9 frozen test).
-- Seller backend (C2 service + C3 caption approval backend) done: `src/sellerops/seller/`, `/api/seller`.
-- Caption approval graph (C3) and C3b (product photos, agent asks the seller, product-fact memory) done: `src/sellerops/workflows/approval/`, seller page `/seller`.
-- Agent graph (A1) done; seller tools in `harness/tools/seller.py`; eval CLI `scripts/evaluate_seller.py` (A3, first smoke run 8/10 dev tasks).
-- No CI: run `make lint test` (or `pre-commit install` once) before pushing.
+- Done: simulator and multi-turn eval, seller backend, caption approval workflow with
+  product photos and product-fact memory, agent graph, seller chat, public demo config.
+- Not yet: buyer agent, authentication, RAG over the catalog, real checkout.
+- No CI (billing). Before pushing run `make lint test`; `pre-commit install` once.

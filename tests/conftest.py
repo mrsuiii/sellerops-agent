@@ -9,14 +9,18 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-# LangSmith: test runs (fake models and clients) go to their own project so
-# they never mix with real agent/eval traces. Load .env first so tracing
-# follows LANGSMITH_TRACING there (a shell value wins: override=False), then
-# force the project before langsmith reads and caches the variables.
-# Opt out for one run: LANGSMITH_TRACING=false pytest
+# LangSmith: tests are off by default. Every test run would otherwise spend the
+# monthly trace quota of the real project. Opt in for one run with
+# SELLEROPS_TEST_TRACING=1 pytest; traces then go to their own project so they
+# never mix with real agent/eval traces. Load .env first so the opt-in can
+# be set there too (a shell value wins: override=False).
 TEST_LANGSMITH_PROJECT = "unit-test-sellerops"
 load_dotenv(REPO_ROOT / ".env", override=False)
-os.environ["LANGSMITH_PROJECT"] = TEST_LANGSMITH_PROJECT
+if os.environ.get("SELLEROPS_TEST_TRACING") == "1":
+    os.environ["LANGSMITH_TRACING"] = "true"
+    os.environ["LANGSMITH_PROJECT"] = TEST_LANGSMITH_PROJECT
+else:
+    os.environ["LANGSMITH_TRACING"] = "false"
 os.environ.pop("LANGCHAIN_PROJECT", None)
 
 # The seller backend opens a SQLite database on first use; never let a test
