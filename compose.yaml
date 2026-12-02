@@ -1,4 +1,4 @@
-# docker compose up store                          # demo store on :8000 (production image)
+# docker compose up -d store                      # demo store on :8000 (production image, real model from .env)
 # docker compose run --rm eval                     # eval smoke run (needs .env.eval)
 # docker compose run --rm eval --user llm --k 3 --judge
 #
@@ -12,8 +12,14 @@ services:
     image: sellerops-store
     ports:
       - "8000:8000"
+    env_file:
+      - .env                 # your local keys (ANTHROPIC_API_KEY, ...); not copied into the image
+    environment:
+      SELLEROPS_DEMO_MODE: "1"     # demo budget and seeded proposals
+      LANGSMITH_TRACING: "false"   # trace quota is used up; keep the demo quiet
+    restart: unless-stopped
     volumes:
-      - seller-db:/app/var   # seller database: captions, proposals, audit log
+      - seller-db:/app/var   # seller database: captions, proposals, audit log (delete the volume for fresh demo data)
 
   eval:
     profiles: ["eval"]
