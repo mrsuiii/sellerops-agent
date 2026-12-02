@@ -93,6 +93,7 @@ RUN uv sync --frozen --no-editable --extra store --extra agent && rm -rf src
 # them across restarts (the public demo does not, so it starts fresh after idling).
 COPY data/store ./data/store
 COPY data/seller_sim ./data/seller_sim
+COPY data/company ./data/company
 COPY --from=web-build /web/dist ./web/dist
 
 RUN useradd --create-home --uid 10001 app && mkdir -p var && chown -R app:app /app
