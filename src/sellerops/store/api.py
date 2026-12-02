@@ -77,6 +77,9 @@ else:
     from ..workflows.chat import api as chat_api
 
     chat_api.install(app)
+    from ..workflows.buyer_faq import api as help_api
+
+    help_api.install(app)
 
 if settings.cors_origins:
     app.add_middleware(

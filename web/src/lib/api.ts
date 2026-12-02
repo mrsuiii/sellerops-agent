@@ -27,16 +27,18 @@ type Json = Record<string, unknown> | unknown[];
 
 export async function api<T>(
   path: string,
-  options: { method?: "GET" | "POST"; body?: Json; seller?: string; signal?: AbortSignal } = {},
+  options: { method?: "GET" | "POST"; body?: Json; seller?: string; signal?: AbortSignal; anonymous?: boolean } = {},
 ): Promise<T> {
-  const { method = "GET", body, seller, signal } = options;
+  const { method = "GET", body, seller, signal, anonymous = false } = options;
   const headers: Record<string, string> = {};
   if (method !== "GET") {
-    if (!seller || !SELLER_USER_PATTERN.test(seller)) {
-      throw new ApiError(0, { detail: "isi nama seller dulu (kanan atas)" });
-    }
-    headers["X-Seller-User"] = seller;
     headers["Content-Type"] = "application/json";
+    if (!anonymous) {
+      if (!seller || !SELLER_USER_PATTERN.test(seller)) {
+        throw new ApiError(0, { detail: "isi nama seller dulu (kanan atas)" });
+      }
+      headers["X-Seller-User"] = seller;
+    }
   }
   let response: Response;
   try {

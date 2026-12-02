@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, Inbox, MessageSquare, Plus, Sparkles } from "lucide-react";
 import { SellerChat } from "./SellerChat";
+import { AgentLauncher } from "../../components/agent-launcher";
+import { ProcessSteps } from "../../components/process-steps";
 import { useLlmBudget, useProposalQueue, useRequestQueue, useSellerProducts } from "../../api/seller";
 import { Drawer } from "../../components/drawer";
 import { useSellerUser } from "../../lib/seller-user";
@@ -29,17 +31,18 @@ export default function SellerPage() {
       <header className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <p className="eyebrow">Seller</p>
-          <h1 className="font-display text-4xl leading-tight sm:text-5xl">Usulan caption</h1>
+          <h1 className="font-display text-4xl leading-tight sm:text-5xl">Caption produk</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-muted">
-            Agent mengusulkan perubahan, kamu yang memutuskan. Caption baru tampil di toko hanya setelah kamu setujui, dan bisa
-            dikembalikan kapan saja.
+            Agent membantu menulis caption. Kamu yang memutuskan apa yang tampil di toko.
           </p>
         </div>
 
+        <ProcessSteps />
+
         <div className="panel flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-            <label htmlFor="seller-name" className="text-sm text-muted">
-              Masuk sebagai
+            <label htmlFor="seller-name" className="text-sm text-muted" title="Namamu dicatat di setiap perubahan">
+              Nama seller
             </label>
             <input
               id="seller-name"
@@ -101,10 +104,18 @@ export default function SellerPage() {
               <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
                 <Sparkles size={22} aria-hidden />
               </span>
-              <p className="font-display text-2xl">Pilih usulan di kiri</p>
+              <p className="font-display text-2xl">Belum ada yang dipilih</p>
               <p className="max-w-sm text-sm text-muted">
-                Lihat perbedaannya kata per kata, lalu setujui, tolak dengan alasan, atau batalkan.
+                Pilih usulan di daftar kiri untuk melihat perbedaan kata per kata. Atau minta agent menulis caption baru.
               </p>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                <button className="btn-primary" onClick={() => setCreating(true)}>
+                  <Plus size={16} aria-hidden /> Minta agent tulis caption
+                </button>
+                <button className="btn-ghost" onClick={() => setChatOpen(true)}>
+                  <MessageSquare size={16} aria-hidden /> Tanya agent
+                </button>
+              </div>
             </div>
           )}
         </section>
@@ -115,6 +126,11 @@ export default function SellerPage() {
       </Drawer>
 
       <SellerChat open={chatOpen} onClose={() => setChatOpen(false)} />
+      <AgentLauncher
+        label="Agent seller"
+        hint="Tanya soal penjualan, stok, atau minta caption"
+        onClick={() => setChatOpen(true)}
+      />
       {!user && (
         <Notice tone="bad">Isi nama seller dulu (di atas) sebelum menyetujui atau menulis.</Notice>
       )}
