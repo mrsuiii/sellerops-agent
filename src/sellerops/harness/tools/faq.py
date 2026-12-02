@@ -28,7 +28,7 @@ class Answer(BaseModel):
     text: str = Field(min_length=1, max_length=1200, description="The answer, in the buyer's language.")
     sources: list[str] = Field(
         min_length=1, max_length=5,
-        description="doc_id of each document the answer relies on, as returned by search_company_docs.",
+        description="doc_id of each help document, or product_id of each product, the answer relies on.",
     )
 
     def to_action(self) -> dict[str, Any]:

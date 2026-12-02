@@ -31,3 +31,15 @@ test("pemilih peran: pindah antara pembeli dan seller", async ({ page }) => {
   await page.getByRole("button", { name: "Pembeli", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("popup asisten: robot membuka chat kecil di pojok, bisa bertanya dan ditutup", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Asisten Kala\./ }).click();
+  const popup = page.getByRole("dialog", { name: "Asisten Kala" });
+  await expect(popup).toBeVisible();
+  await popup.getByRole("textbox", { name: "Pertanyaanmu" }).fill("Berapa batas waktu retur?");
+  await popup.getByRole("textbox", { name: "Pertanyaanmu" }).press("Enter");
+  await expect(popup.getByText("Retur dan tukar barang").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+});

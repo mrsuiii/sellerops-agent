@@ -6,10 +6,14 @@ import ShopPage from "./pages/shop/ShopPage";
 import SellerPage from "./pages/seller/SellerPage";
 import HelpPage from "./pages/help/HelpPage";
 import { AgentLauncher } from "./components/agent-launcher";
+import { HelpPopup } from "./components/help-popup";
+import { useCallback, useState } from "react";
 
 export default function App() {
   const { pathname } = useLocation();
   const buyerHelpHere = pathname === "/bantuan" || pathname.startsWith("/seller");
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
@@ -24,7 +28,14 @@ export default function App() {
         </Routes>
       </main>
       {!buyerHelpHere && (
-        <AgentLauncher to="/bantuan" label="Asisten Kala" hint="Tanya soal pengiriman, retur, ukuran, dan pembayaran" />
+        <>
+          <HelpPopup open={helpOpen} onClose={closeHelp} />
+          <AgentLauncher
+            label="Asisten Kala"
+            hint="Tanya soal pengiriman, retur, ukuran, dan pembayaran"
+            onClick={() => setHelpOpen((open) => !open)}
+          />
+        </>
       )}
       <footer className="border-t border-line/70 py-6 text-center text-xs text-muted">
         Kala Studio · demo SellerOps. Tidak ada pembayaran sungguhan.

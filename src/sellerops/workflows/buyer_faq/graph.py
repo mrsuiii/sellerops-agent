@@ -17,15 +17,19 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from ...harness.graph import build_agent_graph
 from ...harness.state import AgentContext
 from ...harness.tools.faq import FAQ_TERMINAL_TOOLS, Answer, check_sources, make_faq_tools
+from ...harness.tools.shop import make_shop_tools
+from ...store.catalog import Catalog
 from ...store.docs import DocIndex
 from .prompts import BUYER_FAQ_SYSTEM_PROMPT
 
 
-def build_buyer_faq_graph(model: BaseChatModel, index: DocIndex, *, checkpointer: Any = None,
-                          max_steps: int = 6) -> Any:
+def build_buyer_faq_graph(model: BaseChatModel, index: DocIndex, *, catalog: Catalog | None = None,
+                          checkpointer: Any = None, max_steps: int = 6) -> Any:
+    """The buyer agent. Without ``catalog`` it only answers from help documents."""
+    tools = [*make_faq_tools(index.search), *(make_shop_tools(catalog) if catalog is not None else [])]
     return build_agent_graph(
         model,
-        make_faq_tools(index.search),
+        tools,
         system_prompt=BUYER_FAQ_SYSTEM_PROMPT,
         terminal_tools=FAQ_TERMINAL_TOOLS,
         max_steps=max_steps,
@@ -33,7 +37,16 @@ def build_buyer_faq_graph(model: BaseChatModel, index: DocIndex, *, checkpointer
     )
 
 
-def run_question(graph: Any, index: DocIndex, question: str, thread_id: str) -> dict[str, Any]:
+def known_sources(index: DocIndex, catalog: Catalog | None = None) -> set[str]:
+    """Ids an answer may cite: help document ids, and product ids when the shop tools are on."""
+    ids = set(index.docs)
+    if catalog is not None:
+        ids |= {p["product_id"] for p in catalog.products}
+    return ids
+
+
+def run_question(graph: Any, index: DocIndex, question: str, thread_id: str,
+                 catalog: Catalog | None = None) -> dict[str, Any]:
     """Ask one question. Returns the terminal action plus checks and the search trace.
 
     ``bad_sources``: cited doc_ids that are not in the corpus (the answer is not trusted).
@@ -49,24 +62,36 @@ def run_question(graph: Any, index: DocIndex, question: str, thread_id: str) -> 
     result: dict[str, Any] = {"action": action, "stop_reason": state.get("stop_reason"), "bad_sources": [],
                               "searches": search_trace(state.get("messages", []))}
     if action and action["type"] == "answer":
-        result["bad_sources"] = check_sources(Answer.model_validate(action), index.docs)
+        result["bad_sources"] = check_sources(Answer.model_validate(action), known_sources(index, catalog))
     return result
 
 
+SEARCH_TOOLS = {"search_company_docs", "search_products", "recommend_products"}
+
+
 def search_trace(messages: Sequence[Any]) -> list[dict[str, Any]]:
-    """Pair each search call (query) with its tool result (documents), in order."""
+    """Pair each search call (query) with its tool result, in order.
+
+    Help-document hits: ``doc_id``, ``section``, ``text``. Product hits use the same keys:
+    ``doc_id`` holds the product_id, ``section`` the product name, ``text`` the price line.
+    """
     trace: list[dict[str, Any]] = []
     by_id: dict[str, dict[str, Any]] = {}
     for message in messages:
         for call in getattr(message, "tool_calls", None) or []:
-            if call["name"] == "search_company_docs":
-                entry = {"query": call["args"].get("query", ""), "hits": []}
+            if call["name"] in SEARCH_TOOLS:
+                query = call["args"].get("query") or call["args"].get("similar_to") or ""
+                entry = {"tool": call["name"], "query": query, "hits": []}
                 by_id[call["id"]] = entry
                 trace.append(entry)
         if isinstance(message, ToolMessage) and message.tool_call_id in by_id:
             payload = json.loads(message.content) if isinstance(message.content, str) else {}
-            by_id[message.tool_call_id]["hits"] = [
-                {"doc_id": row["doc_id"], "section": row["section"], "text": row["text"]}
-                for row in payload.get("results", [])
-            ]
+            by_id[message.tool_call_id]["hits"] = [_hit(row) for row in payload.get("results", [])]
     return trace
+
+
+def _hit(row: dict[str, Any]) -> dict[str, Any]:
+    if "doc_id" in row:
+        return {"doc_id": row["doc_id"], "section": row["section"], "text": row["text"]}
+    price = f"Rp {row.get('final_price_idr', 0):,}".replace(",", ".")
+    return {"doc_id": row["product_id"], "section": row.get("name", ""), "text": f"{price}, stok {row.get('stock', 0)}"}

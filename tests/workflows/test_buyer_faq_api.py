@@ -57,4 +57,5 @@ def test_search_trace_pairs_query_with_hits():
                     tool_call_id="c1"),
     ]
     assert search_trace(messages) == [
-        {"query": "retur", "hits": [{"doc_id": "retur-tukar", "section": "Batas waktu", "text": "7 hari"}]}]
+        {"tool": "search_company_docs", "query": "retur",
+         "hits": [{"doc_id": "retur-tukar", "section": "Batas waktu", "text": "7 hari"}]}]

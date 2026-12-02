@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...settings import get_settings
+from ...store.catalog import load_catalog
 from ...store.docs import DocIndex, load_docs
 from ..approval import api as approval_api
 from ..approval.budget import LLMBudget
@@ -62,8 +63,10 @@ def fake_mode() -> bool:
 @lru_cache(maxsize=1)
 def faq_graph() -> Any:
     from ...harness.models import get_chat_model
+    from ...store.catalog import load_catalog
 
-    return build_buyer_faq_graph(get_chat_model().with_config(tags=["buyer-faq"]), faq_index())  # type: ignore[arg-type]
+    return build_buyer_faq_graph(get_chat_model().with_config(tags=["buyer-faq"]), faq_index(),  # type: ignore[arg-type]
+                                 catalog=load_catalog())
 
 
 def _fake_answer(index: DocIndex, question: str) -> dict[str, Any]:
@@ -92,7 +95,7 @@ def ask(body: QuestionIn, budget: Budget, client: Client) -> dict[str, Any]:
     mode = "fake" if fake_mode() else "live"
     try:
         result = _fake_answer(index, body.question) if fake_mode() else run_question(
-            faq_graph(), index, body.question, uuid.uuid4().hex)
+            faq_graph(), index, body.question, uuid.uuid4().hex, catalog=load_catalog())
     except Exception as error:  # the page shows a friendly message; details stay in the log
         logger.exception("buyer FAQ turn failed")
         raise HTTPException(status_code=503, detail="Asisten sedang tidak bisa menjawab. Coba lagi sebentar.") from error
@@ -102,8 +105,13 @@ def ask(body: QuestionIn, budget: Budget, client: Client) -> dict[str, Any]:
     for search in result["searches"]:
         for hit in search["hits"]:
             excerpts.setdefault(hit["doc_id"], hit["text"])
-    sources = [{"doc_id": s, "title": index.docs[s].title, "excerpt": excerpts.get(s, "")}
-               for s in action.get("sources", []) if s in index.docs]
+    catalog = load_catalog()
+    sources = []
+    for source_id in action.get("sources", []):
+        if source_id in index.docs:
+            sources.append({"doc_id": source_id, "title": index.docs[source_id].title, "excerpt": excerpts.get(source_id, "")})
+        elif (product := catalog.get(source_id)) is not None:
+            sources.append({"doc_id": source_id, "title": product["name"], "excerpt": excerpts.get(source_id, "")})
     return {
         "mode": mode,
         "outcome": action.get("type", "none"),
